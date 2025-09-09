@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI-Powered CCTV Analytics - Hostel Security</title>
+  <style>
+    #videoElement, #canvasElement {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    #container {
+      position: relative;
+      width: 640px;
+      height: 480px;
+    }
+    #alertBox {
+      margin-top: 500px;
+      font-size: 18px;
+      font-weight: bold;
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <h2>AI-Powered CCTV Analytics for Hostel Security</h2>
+  <div id="container">
+    <video autoplay="true" id="videoElement" width="640" height="480"></video>
+    <canvas id="canvasElement" width="640" height="480"></canvas>
+  </div>
+  <div id="alertBox"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.9.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2"></script>
+  <script>
+    const video = document.getElementById('videoElement');
+    const canvas = document.getElementById('canvasElement');
+    const ctx = canvas.getContext('2d');
+    const alertBox = document.getElementById('alertBox');
+
+    async function setupCamera() {
+      if (navigator.mediaDevices.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          video.srcObject = stream;
+          return new Promise((resolve) => {
+            video.onloadedmetadata = () => {
+              resolve(video);
+            };
+          });
+        } catch (err) {
+          alert("Error accessing the webcam: " + err);
+        }
+      } else {
+        alert("getUserMedia not supported in this browser.");
+      }
+    }
+
+    async function runCCTVAnalytics() {
+      await setupCamera();
+      video.play();
+
+      const model = await cocoSsd.load();
+      alertBox.innerText = "Model loaded. Monitoring...";
+
+      async function detectFrame() {
+        const predictions = await model.detect(video);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        let personDetected = false;
+
+        predictions.forEach(pred => {
+          if (pred.class === 'person' && pred.score > 0.6) {
+            personDetected = true;
+            const [x, y, width, height] = pred.bbox;
+            ctx.strokeStyle = '#00FF00';
+            ctx.lineWidth = 3;
+            ctx.font = '18px Arial';
+            ctx.fillStyle = '#00FF00';
+            ctx.strokeRect(x, y, width, height);
+            ctx.fillText(Person: ${(pred.score * 100).toFixed(1)}%, x, y > 20 ? y - 5 : y + 15);
+          }
+        });
+
+        if (personDetected) {
+          alertBox.innerText = "Alert: Person detected!";
+        } else {
+          alertBox.innerText = "No person detected.";
+        }
+
+        requestAnimationFrame(detectFrame);
+      }
+
+      detectFrame();
+    }
+
+    runCCTVAnalytics();
+  </script>
+</body>
+</html>
